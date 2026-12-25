@@ -1,14 +1,53 @@
-from flask import Flask, render_template, g
+from flask import Flask, render_template, g, request, redirect, url_for, session, flash
+from werkzeug.security import generate_password_hash, check_password_hash
+from functools import wraps
 from database.db import close_db, init_db, seed_db
 
 app = Flask(__name__)
+app.secret_key = "dev-secret-key-change-in-production"
 app.teardown_appcontext(close_db)
+
+
+# ------------------------------------------------------------------ #
+# Auth helpers                                                       #
+# ------------------------------------------------------------------ #
+
+def login_required(view):
+    """Decorator: redirect to login unless the user is logged in."""
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        if "user_id" not in session:
+            flash("Please sign in to continue.", "warning")
+            return redirect(url_for("login"))
+        return view(*args, **kwargs)
+    return wrapped_view
+
+
+def current_user():
+    """Return the logged-in user's Row, or None."""
+    user_id = session.get("user_id")
+    if user_id is None:
+        return None
+    db = get_db()
+    return db.execute("SELECT id, name, email FROM users WHERE id = ?", (user_id,)).fetchone()
+
+
+def get_db():
+    """Lazily import to avoid a circular import with database.db."""
+    from database.db import get_db as _get_db
+    return _get_db()
+
+
+# ------------------------------------------------------------------ #
+# CLI commands                                                       #
+# ------------------------------------------------------------------ #
 
 @app.cli.command("init-db")
 def init_db_command():
     """Clear existing data and create new tables."""
     init_db()
     print("Initialized the database.")
+
 
 @app.cli.command("seed-db")
 def seed_db_command():
@@ -18,7 +57,7 @@ def seed_db_command():
 
 
 # ------------------------------------------------------------------ #
-# Routes                                                              #
+# Routes                                                             #
 # ------------------------------------------------------------------ #
 
 @app.route("/")
@@ -26,41 +65,105 @@ def landing():
     return render_template("landing.html")
 
 
-@app.route("/register")
+@app.route("/register", methods=["GET", "POST"])
 def register():
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+
+        if not name or not email or not password:
+            flash("Please fill in all fields.", "error")
+            return render_template("register.html", error="Please fill in all fields.", name=name, email=email)
+
+        db = get_db()
+        existing = db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        if existing:
+            flash("An account with that email already exists.", "error")
+            return render_template("register.html", error="An account with that email already exists.", name=name, email=email)
+
+        password_hash = generate_password_hash(password)
+        db.execute(
+            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+            (name, email, password_hash),
+        )
+        db.commit()
+
+        user = db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        session.clear()
+        session["user_id"] = user["id"]
+        session["user_name"] = name
+
+        flash("Account created — welcome to Spendly!", "success")
+        return redirect(url_for("profile"))
+
     return render_template("register.html")
 
 
-@app.route("/login")
+@app.route("/login", methods=["GET", "POST"])
 def login():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+
+        if not email or not password:
+            flash("Please enter both email and password.", "error")
+            return render_template("login.html", error="Please enter both email and password.", email=email)
+
+        db = get_db()
+        user = db.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+
+        if user is None or not check_password_hash(user["password_hash"], password):
+            flash("Invalid email or password.", "error")
+            return render_template("login.html", error="Invalid email or password.", email=email)
+
+        session.clear()
+        session["user_id"] = user["id"]
+        session["user_name"] = user["name"]
+
+        flash(f"Welcome back, {user['name']}!", "success")
+        return redirect(url_for("profile"))
+
     return render_template("login.html")
 
 
-# ------------------------------------------------------------------ #
-# Placeholder routes — students will implement these                  #
-# ------------------------------------------------------------------ #
-
 @app.route("/logout")
 def logout():
-    return "Logout — coming in Step 3"
+    session.clear()
+    flash("You've been signed out.", "info")
+    return redirect(url_for("landing"))
 
 
 @app.route("/profile")
+@login_required
 def profile():
-    return "Profile page — coming in Step 4"
+    user = current_user()
+    db = get_db()
+    expenses = db.execute(
+        "SELECT * FROM expenses WHERE user_id = ? ORDER BY date DESC",
+        (user["id"],),
+    ).fetchall()
+    return render_template("profile.html", user=user, expenses=expenses)
 
+
+# ------------------------------------------------------------------ #
+# Placeholder routes — students will implement these                 #
+# ------------------------------------------------------------------ #
 
 @app.route("/expenses/add")
+@login_required
 def add_expense():
     return "Add expense — coming in Step 7"
 
 
 @app.route("/expenses/<int:id>/edit")
+@login_required
 def edit_expense(id):
     return "Edit expense — coming in Step 8"
 
 
 @app.route("/expenses/<int:id>/delete")
+@login_required
 def delete_expense(id):
     return "Delete expense — coming in Step 9"
 
