@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Terms & Conditions — Spendly{% endblock %}
+
+{% block content %}
+
+<section class="legal-section">
+    <div class="legal-container">
+        <h1 class="legal-title">Terms & Conditions</h1>
+        <p class="legal-updated">Last updated: March 18, 2026</p>
+
+        <div class="legal-content">
+            <h2>1. Introduction</h2>
+            <p>Welcome to <strong>Spendly</strong>. By accessing or using our personal expense tracking application, you agree to be bound by these Terms & Conditions. If you do not agree with any part of these terms, please do not use our services.</p>
+
+            <h2>2. User Accounts</h2>
+            <p>When you create an account with Spendly, you must provide accurate and complete information. You are responsible for maintaining the confidentiality of your account credentials and for all activities that occur under your account.</p>
+
+            <h2>3. Use of Service</h2>
+            <p>Spendly provides tools for personal expense logging and financial management. You agree to use the service only for lawful personal finance tracking purposes and not for any unauthorized or illegal activity.</p>
+
+            <h2>4. Data Ownership & Privacy</h2>
+            <p>You retain full ownership of all financial data and expenses logged into Spendly. We do not sell your personal financial records to third parties. Please review our <a href="{{ url_for('privacy') }}">Privacy Policy</a> for more details.</p>
+
+            <h2>5. Disclaimer of Warranties</h2>
+            <p>Spendly is provided "as is" without warranties of any kind. While we strive to maintain high accuracy and uptime, Spendly is a personal tracking tool and does not provide professional financial or tax advice.</p>
+
+            <h2>6. Changes to Terms</h2>
+            <p>We reserve the right to modify these terms at any time. Continued use of Spendly after updates constitutes acceptance of the revised terms.</p>
+
+            <h2>7. Contact Us</h2>
+            <p>If you have questions about these Terms & Conditions, please contact us at <code>support@spendly.app</code>.</p>
+        </div>
+    </div>
+</section>
+
+{% endblock %}

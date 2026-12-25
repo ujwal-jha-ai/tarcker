@@ -127,11 +127,14 @@ def login():
     return render_template("login.html")
 
 
-@app.route("/logout")
-def logout():
-    session.clear()
-    flash("You've been signed out.", "info")
-    return redirect(url_for("landing"))
+@app.route("/terms")
+def terms():
+    return render_template("terms.html")
+
+
+@app.route("/privacy")
+def privacy():
+    return render_template("privacy.html")
 
 
 @app.route("/profile")
