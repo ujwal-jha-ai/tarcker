@@ -135,6 +135,11 @@ def terms():
 @app.route("/privacy")
 def privacy():
     return render_template("privacy.html")
+@app.route("/logout")
+def logout():
+    session.clear()
+    flash("You've been signed out.", "info")
+    return redirect(url_for("landing"))
 
 
 @app.route("/profile")
@@ -153,10 +158,31 @@ def profile():
 # Placeholder routes — students will implement these                 #
 # ------------------------------------------------------------------ #
 
-@app.route("/expenses/add")
+@app.route("/expenses/add", methods=["GET", "POST"])
 @login_required
 def add_expense():
-    return "Add expense — coming in Step 7"
+    if request.method == "POST":
+        amount = request.form.get("amount", 0, type=float)
+        category = request.form.get("category", "")
+        date = request.form.get("date", "")
+        description = request.form.get("description", "").strip()
+
+        if not amount or not category or not date:
+            flash("Please fill in all required fields.", "error")
+            return render_template("add_expense.html", amount=amount, category=category, date=date, description=description)
+
+        db = get_db()
+        user = current_user()
+        db.execute(
+            "INSERT INTO expenses (user_id, amount, category, description, date) VALUES (?, ?, ?, ?, ?)",
+            (user["id"], amount, category, description, date),
+        )
+        db.commit()
+
+        flash(f"Expense of ₹{amount:.2f} added successfully!", "success")
+        return redirect(url_for("profile"))
+
+    return render_template("add_expense.html")
 
 
 @app.route("/expenses/<int:id>/edit")
@@ -172,4 +198,5 @@ def delete_expense(id):
 
 
 if __name__ == "__main__":
+    # Use port 5002 for testing if 5001 is in use
     app.run(debug=True, port=5001)
