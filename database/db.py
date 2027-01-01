@@ -2,7 +2,7 @@ import sqlite3
 import os
 from flask import g
 
-DATABASE = os.path.join(os.path.dirname(__file__), 'spendly.db')
+DATABASE = os.path.join(os.path.dirname(__file__), 'fulora.db')
 
 def get_db():
     """Returns a SQLite connection with row_factory and foreign keys enabled."""

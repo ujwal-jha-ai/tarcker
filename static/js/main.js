@@ -1,4 +1,4 @@
-// main.js — Spendly interactive features
+// main.js — Fulora interactive features
 
 document.addEventListener('DOMContentLoaded', () => {
     // ------------------------------------------------------------------ //

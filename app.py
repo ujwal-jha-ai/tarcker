@@ -1,10 +1,48 @@
 from flask import Flask, render_template, g, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
 from functools import wraps
-from database.db import close_db, init_db, seed_db
+from flask_mail import Mail, Message
+from database.db import close_db, init_db, seed_db, get_db
+
+def generate_reset_token(email, salt='password-reset-salt'):
+    serializer = Serializer(app.secret_key, salt)
+    return serializer.dumps(email, salt)
+
+def verify_reset_token(token, salt='password-reset-salt', expiration=1800):
+    serializer = Serializer(app.secret_key, salt)
+    try:
+        email = serializer.loads(
+            token,
+            salt=salt,
+            max_age=expiration
+        )
+        return email
+    except (BadSignature, ValueError):
+        return None
 
 app = Flask(__name__)
-app.secret_key = "dev-secret-key-change-in-production"
+import os
+import random
+import string
+from datetime import datetime, timedelta
+from itsdangerous import URLSafeTimedSerializer as Serializer, BadSignature
+import json
+
+# Load environment variables
+from dotenv import load_dotenv
+load_dotenv()
+
+app.secret_key = os.environ.get('FLASK_SECRET_KEY', 'dev-secret-key-change-in-production')
+
+# Configure Flask-Mail
+app.config['MAIL_SERVER'] = os.environ.get('MAIL_SERVER')
+app.config['MAIL_PORT'] = int(os.environ.get('MAIL_PORT', 465))
+app.config['MAIL_USE_TLS'] = os.environ.get('MAIL_USE_TLS') == 'True'
+app.config['MAIL_USE_SSL'] = os.environ.get('MAIL_USE_SSL') == 'True'
+app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME')
+app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD')
+
+mail = Mail(app)
 app.teardown_appcontext(close_db)
 
 
@@ -94,12 +132,16 @@ def register():
         session["user_id"] = user["id"]
         session["user_name"] = name
 
-        flash("Account created — welcome to Spendly!", "success")
+        flash("Account created — welcome to Fulora!", "success")
         return redirect(url_for("profile"))
 
     return render_template("register.html")
 
 
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+@app.route("/reset-password", methods=["GET", "POST"])
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -155,7 +197,74 @@ def profile():
 
 
 # ------------------------------------------------------------------ #
-# Placeholder routes — students will implement these                 #
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        if not email:
+            flash("Please enter your email address.", "error")
+            return render_template("forgot_password.html")
+
+        user = get_db().execute(
+            "SELECT id, email FROM users WHERE email = ?",
+            (email,)
+        ).fetchone()
+
+        # Always show the same message to avoid email enumeration
+        flash("If this email is registered, a reset link has been sent.", "info")
+
+        # Generate token and send email (only if user exists)
+        if user:
+            token = generate_reset_token(email)
+            reset_url = url_for('reset_password', token=token, _external=True)
+            msg = Message(
+                subject="Fulora Password Reset Request",
+                sender=os.environ.get('MAIL_USERNAME'),
+                recipients=[email],
+                body=f"""Click this link to reset your password:\n\n{reset_url}\n\nThis link expires in 30 minutes."""
+            )
+            try:
+                mail.send(msg)
+            except Exception as e:
+                app.logger.error(f"Error sending password reset email: {str(e)}")
+                flash("Error sending reset email. Please try again later.", "error")
+                return render_template("forgot_password.html")
+
+        return redirect(url_for('forgot_password'))
+
+    return render_template("forgot_password.html")
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    email = verify_reset_token(token)
+    if not email:
+        flash("Invalid or expired reset link.", "error")
+        return redirect(url_for('forgot_password'))
+
+    if request.method == "POST":
+        password1 = request.form.get("password1", "")
+        password2 = request.form.get("password2", "")
+
+        if not password1 or not password2:
+            flash("Please fill in both password fields.", "error")
+        elif password1 != password2:
+            flash("Passwords do not match.", "error")
+        elif len(password1) < 8:
+            flash("Password must be at least 8 characters.", "error")
+        else:
+            # Update password
+            db = get_db()
+            db.execute(
+                "UPDATE users SET password_hash = ? WHERE email = ?",
+                (generate_password_hash(password1), email)
+            )
+            db.commit()
+            flash("Password reset successfully!", "success")
+            return redirect(url_for('login'))
+
+    return render_template("reset_password.html", token=token)
+
+# [Existing login/register routes remain unchanged]
 # ------------------------------------------------------------------ #
 
 @app.route("/expenses/add", methods=["GET", "POST"])
@@ -198,5 +307,6 @@ def delete_expense(id):
 
 
 if __name__ == "__main__":
-    # Use port 5002 for testing if 5001 is in use
-    app.run(debug=True, port=5001)
+    load_dotenv()
+    port = int(os.environ.get('PORT', 5001))
+    app.run(debug=True, port=port, host='0.0.0.0')

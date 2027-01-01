@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Sign in — Spendly{% endblock %}
+{% block title %}Sign in — Fulora{% endblock %}
 
 {% block content %}
 
@@ -9,7 +9,7 @@
 
         <div class="auth-header">
             <h1 class="auth-title">Welcome back</h1>
-            <p class="auth-subtitle">Sign in to your Spendly account.</p>
+            <p class="auth-subtitle">Sign in to your Fulora account.</p>
 <p class="auth-legal">By signing in, you agree to our <a href="{{ url_for('terms') }}">Terms & Conditions</a> and <a href="{{ url_for('privacy') }}">Privacy Policy</a>.</p>
         </div>
 
@@ -36,6 +36,9 @@
                     </div>
                 </div>
                 <button type="submit" class="btn-submit">Sign in</button>
+                <div style="text-align: center; margin-top: 1rem;">
+                    <a href="{{ url_for('forgot_password') }}" style="font-size: 0.85rem; color: var(--accent);">Forgot password?</a>
+                </div>
             </form>
         </div>
 
